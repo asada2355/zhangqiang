@@ -69,6 +69,63 @@ class WatchlistViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    // —— 批量管理 ——
+
+    private val _selectionMode = MutableStateFlow(false)
+    val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
+
+    private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
+
+    fun enterSelectionMode() {
+        _selectionMode.value = true
+        _selectedIds.value = emptySet()
+    }
+
+    fun exitSelectionMode() {
+        _selectionMode.value = false
+        _selectedIds.value = emptySet()
+    }
+
+    fun toggleSelection(id: Long) {
+        _selectedIds.value = _selectedIds.value.let { ids ->
+            if (id in ids) ids - id else ids + id
+        }
+    }
+
+    /** 全选/取消全选当前列表里的条目 */
+    fun toggleSelectAll(ids: List<Long>) {
+        val current = _selectedIds.value
+        _selectedIds.value = if (current.containsAll(ids)) emptySet() else ids.toSet()
+    }
+
+    fun setStatusForSelected(status: WatchStatus) {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.setStatusForAll(ids, status)
+            exitSelectionMode()
+        }
+    }
+
+    fun setCategoryForSelected(category: WatchCategory) {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.setCategoryForAll(ids, category)
+            exitSelectionMode()
+        }
+    }
+
+    fun deleteSelected() {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repo.deleteAll(ids)
+            exitSelectionMode()
+        }
+    }
+
     fun delete(item: WatchItem) {
         viewModelScope.launch { repo.deleteWatchItem(item) }
     }

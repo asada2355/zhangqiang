@@ -93,6 +93,42 @@ class Repository(context: Context, private val db: AppDatabase) {
         refreshWidget()
     }
 
+    // —— 批量管理 ——
+
+    /** 批量改状态（一次写入，最后统一刷新小组件） */
+    suspend fun setStatusForAll(ids: List<Long>, status: WatchStatus) {
+        if (ids.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val targets = watchItems.getByIds(ids)
+        if (targets.isEmpty()) return
+        watchItems.updateAll(
+            targets.map { item ->
+                item.copy(
+                    status = status,
+                    watchedAt = watchedAtFor(status, item.status, item.watchedAt, now),
+                    updatedAt = now,
+                )
+            }
+        )
+        refreshWidget()
+    }
+
+    /** 批量改分类 */
+    suspend fun setCategoryForAll(ids: List<Long>, category: WatchCategory) {
+        if (ids.isEmpty()) return
+        watchItems.updateCategoryForAll(ids, category)
+        refreshWidget()
+    }
+
+    /** 批量删除 */
+    suspend fun deleteAll(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val targets = watchItems.getByIds(ids)
+        if (targets.isEmpty()) return
+        watchItems.deleteAll(targets)
+        refreshWidget()
+    }
+
     suspend fun addNote(note: Note) = notes.insert(note)
 
     suspend fun deleteNote(note: Note) = notes.delete(note)

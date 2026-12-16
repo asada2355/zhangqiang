@@ -23,6 +23,22 @@ interface WatchItemDao {
     @Update
     suspend fun update(item: WatchItem)
 
+    /** 批量更新（批量管理：改状态） */
+    @Update
+    suspend fun updateAll(items: List<WatchItem>)
+
+    /** 批量删除 */
+    @Delete
+    suspend fun deleteAll(items: List<WatchItem>)
+
+    /** 批量改分类（不改 updatedAt，避免列表顺序跳动） */
+    @Query("UPDATE watch_items SET category = :category WHERE id IN (:ids)")
+    suspend fun updateCategoryForAll(ids: List<Long>, category: WatchCategory)
+
+    /** 按 id 批量取回（批量操作用） */
+    @Query("SELECT * FROM watch_items WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<WatchItem>
+
     @Delete
     suspend fun delete(item: WatchItem)
 
