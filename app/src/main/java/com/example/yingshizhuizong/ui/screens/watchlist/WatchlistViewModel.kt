@@ -4,10 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.yingshizhuizong.YingshiApp
+import com.example.yingshizhuizong.data.WatchSortOrder
+import com.example.yingshizhuizong.data.WatchSorter
 import com.example.yingshizhuizong.data.watchedAtFor
 import com.example.yingshizhuizong.data.entity.WatchCategory
 import com.example.yingshizhuizong.data.entity.WatchItem
 import com.example.yingshizhuizong.data.entity.WatchStatus
+import com.example.yingshizhuizong.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.launch
 class WatchlistViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = (application as YingshiApp).repository
+    private val settings = SettingsRepository(application)
 
     private val allItems: StateFlow<List<WatchItem>> = repo.observeWatchItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -35,9 +39,19 @@ class WatchlistViewModel(application: Application) : AndroidViewModel(applicatio
 
     val selectedCategory: StateFlow<WatchCategory?> = selectedCategoryId.asStateFlow()
 
-    val items: StateFlow<List<WatchItem>> = combine(allItems, selectedCategoryId) { items, category ->
-        if (category == null) items else items.filter { it.category == category }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** 当前排序方式（持久化到 DataStore） */
+    val sortOrder: StateFlow<WatchSortOrder> = settings.watchSortOrderFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WatchSortOrder.RECENT)
+
+    fun setSortOrder(order: WatchSortOrder) {
+        viewModelScope.launch { settings.setWatchSortOrder(order) }
+    }
+
+    val items: StateFlow<List<WatchItem>> =
+        combine(allItems, selectedCategoryId, sortOrder) { items, category, order ->
+            val filtered = if (category == null) items else items.filter { it.category == category }
+            WatchSorter.sort(filtered, order)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun selectCategory(category: WatchCategory?) {
         selectedCategoryId.value = category

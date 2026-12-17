@@ -26,9 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.yingshizhuizong.data.WatchSortOrder
 import com.example.yingshizhuizong.data.entity.WatchCategory
 import com.example.yingshizhuizong.data.entity.WatchItem
 import com.example.yingshizhuizong.data.entity.WatchStatus
@@ -83,6 +86,7 @@ fun WatchlistScreen(
     val selectedCategory by vm.selectedCategory.collectAsStateWithLifecycle()
     val selectionMode by vm.selectionMode.collectAsStateWithLifecycle()
     val selectedIds by vm.selectedIds.collectAsStateWithLifecycle()
+    val sortOrder by vm.sortOrder.collectAsStateWithLifecycle()
 
     var statusFilter by remember { mutableStateOf<WatchStatus?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -160,7 +164,13 @@ fun WatchlistScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             CategoryFilterRow(categories, selectedCategory, vm::selectCategory)
-            StatusFilterRow(statusFilter) { statusFilter = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    StatusFilterRow(statusFilter) { statusFilter = it }
+                }
+                SortMenu(current = sortOrder, onSelect = vm::setSortOrder)
+                Spacer(Modifier.width(4.dp))
+            }
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -288,6 +298,32 @@ private fun BatchAction(
                 else -> MaterialTheme.colorScheme.primary
             }
         )
+    }
+}
+
+@Composable
+private fun SortMenu(current: WatchSortOrder, onSelect: (WatchSortOrder) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序：${current.label}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            WatchSortOrder.entries.forEach { order ->
+                DropdownMenuItem(
+                    text = { Text(order.label) },
+                    leadingIcon = {
+                        if (order == current) {
+                            Icon(Icons.Filled.Check, contentDescription = null)
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(order)
+                    }
+                )
+            }
+        }
     }
 }
 
