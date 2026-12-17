@@ -20,3 +20,6 @@ build/
 *.db
 *.db-wal
 *.db-shm
+
+# 工具临时文件
+.dsh-ops-update-*.lock
