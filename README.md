@@ -29,6 +29,10 @@
 - Android SDK，compileSdk 36，minSdk 26
 - Gradle 8.13 / AGP 8.13.1 / Kotlin 2.0.21
 
+## 版本
+
+当前版本：v1.9
+
 ## 构建
 
 ```bash
