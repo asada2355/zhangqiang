@@ -48,6 +48,10 @@ data class WatchStats(
     val categoriesThisYear: Int = 0,
     /** 评分最高的已看影片 */
     val topRated: WatchItem? = null,
+    /** 本月已看数量 */
+    val thisMonthCount: Int = 0,
+    /** 上月已看数量 */
+    val lastMonthCount: Int = 0,
     /** 正在追的剧集（有集进度且未看完） */
     val seriesInProgress: List<SeriesProgressItem> = emptyList(),
 )
@@ -127,6 +131,21 @@ object WatchStatsCalculator {
             compareBy<WatchItem> { it.rating }.thenBy { it.watchedAt ?: it.updatedAt }
         )
 
+        // 本月 / 上月对比（跨年也能正确计算：用年月而不是只比月份）
+        val currentMonth = Instant.ofEpochMilli(now).atZone(zone).monthValue
+        val lastYear = if (currentMonth == 1) currentYear - 1 else currentYear
+        val lastMonth = if (currentMonth == 1) 12 else currentMonth - 1
+        val thisMonthCount = watched.count { item ->
+            watchedTimeOf(item)?.let { t ->
+                yearOf(t, zone) == currentYear && monthOf(t, zone) == currentMonth
+            } == true
+        }
+        val lastMonthCount = watched.count { item ->
+            watchedTimeOf(item)?.let { t ->
+                yearOf(t, zone) == lastYear && monthOf(t, zone) == lastMonth
+            } == true
+        }
+
         // 正在追的剧集：是在看的剧集，且有过集进度
         val seriesInProgress = items
             .filter {
@@ -153,6 +172,8 @@ object WatchStatsCalculator {
             watchedThisYear = watchedThisYear.size,
             categoriesThisYear = watchedThisYear.map { it.category }.distinct().size,
             topRated = topRated,
+            thisMonthCount = thisMonthCount,
+            lastMonthCount = lastMonthCount,
             seriesInProgress = seriesInProgress,
         )
     }

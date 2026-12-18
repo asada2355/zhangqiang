@@ -25,16 +25,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.Note
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +47,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,7 +82,8 @@ import com.example.yingshizhuizong.util.formatDate
 fun WatchlistScreen(
     onItemClick: (Long) -> Unit,
     onAddClick: () -> Unit,
-    onSearchClick: () -> Unit
+    onSearchClick: () -> Unit,
+    onNotesClick: () -> Unit = {},
 ) {
     val vm: WatchlistViewModel = viewModel()
     val items by vm.items.collectAsStateWithLifecycle()
@@ -87,6 +92,9 @@ fun WatchlistScreen(
     val selectionMode by vm.selectionMode.collectAsStateWithLifecycle()
     val selectedIds by vm.selectedIds.collectAsStateWithLifecycle()
     val sortOrder by vm.sortOrder.collectAsStateWithLifecycle()
+    val isLoading by vm.isLoading.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val searched by vm.visibleItems.collectAsStateWithLifecycle()
 
     var statusFilter by remember { mutableStateOf<WatchStatus?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -100,8 +108,9 @@ fun WatchlistScreen(
         }
     }
 
+    // 先应用搜索关键词（已在 VM 里算好），再叠加状态筛选
     val filtered =
-        if (statusFilter == null) items else items.filter { it.status == statusFilter }
+        if (statusFilter == null) searched else searched.filter { it.status == statusFilter }
     val allSelected = filtered.isNotEmpty() && filtered.all { it.id in selectedIds }
 
     // 批量模式下按返回键先退出选择（而不是直接退出页面）
@@ -129,7 +138,10 @@ fun WatchlistScreen(
                     title = { Text("看单") },
                     actions = {
                         IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Filled.Search, contentDescription = "搜索")
+                            Icon(Icons.Filled.Search, contentDescription = "搜索影片")
+                        }
+                        IconButton(onClick = onNotesClick) {
+                            Icon(Icons.AutoMirrored.Filled.Note, contentDescription = "观影笔记")
                         }
                         IconButton(onClick = { vm.refreshPosters() }) {
                             Icon(Icons.Filled.Refresh, contentDescription = "刷新海报")
@@ -163,6 +175,11 @@ fun WatchlistScreen(
         }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            WatchlistSearchBar(
+                query = query,
+                onQueryChange = vm::setQuery,
+                onClear = vm::clearQuery,
+            )
             CategoryFilterRow(categories, selectedCategory, vm::selectCategory)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -171,13 +188,17 @@ fun WatchlistScreen(
                 SortMenu(current = sortOrder, onSelect = vm::setSortOrder)
                 Spacer(Modifier.width(4.dp))
             }
-            if (filtered.isEmpty()) {
+            if (isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (statusFilter != null || selectedCategory != null) {
-                            "没有符合筛选条件的影片"
-                        } else {
-                            "暂无影片，点击右下角添加"
+                        when {
+                            query.isNotBlank() -> "看单里没有找到「${query.trim()}」"
+                            statusFilter != null || selectedCategory != null -> "没有符合筛选条件的影片"
+                            else -> "暂无影片，点击右下角添加"
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -299,6 +320,33 @@ private fun BatchAction(
             }
         )
     }
+}
+
+/** 看单内搜索框（只过滤当前看单，不查网络） */
+@Composable
+private fun WatchlistSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        placeholder = { Text("在看单里搜索片名、原名或备注") },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Filled.Clear, contentDescription = "清空搜索")
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+    )
 }
 
 @Composable

@@ -28,7 +28,20 @@ class WatchlistViewModel(application: Application) : AndroidViewModel(applicatio
     private val allItems: StateFlow<List<WatchItem>> = repo.observeWatchItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /**
+     * 数据库首次读取完成前为 true。
+     * 用于区分「还在读」和「真的没有数据」，避免冷启动时先闪一下空列表。
+     */
+    val isLoading: StateFlow<Boolean> = repo.observeWatchItems()
+        .map { false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     private val selectedCategoryId = MutableStateFlow<WatchCategory?>(null)
+
+    /** 看单内搜索关键词（为空表示不搜索） */
+    private val searchQuery = MutableStateFlow("")
+
+    val query: StateFlow<String> = searchQuery.asStateFlow()
 
     /** 列表里实际出现过的分类，筛选项只展示这些，避免一排空分类 */
     val categories: StateFlow<List<WatchCategory>> = allItems
@@ -52,6 +65,32 @@ class WatchlistViewModel(application: Application) : AndroidViewModel(applicatio
             val filtered = if (category == null) items else items.filter { it.category == category }
             WatchSorter.sort(filtered, order)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * 应用搜索关键词后的列表（只看单内筛选，不查库）。
+     * 匹配片名、原名和备注，大小写不敏感。
+     */
+    val visibleItems: StateFlow<List<WatchItem>> =
+        combine(items, searchQuery) { list, query ->
+            val q = query.trim()
+            if (q.isEmpty()) {
+                list
+            } else {
+                list.filter { item ->
+                    item.title.contains(q, ignoreCase = true) ||
+                        item.originalTitle.contains(q, ignoreCase = true) ||
+                        item.comment.contains(q, ignoreCase = true)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setQuery(value: String) {
+        searchQuery.value = value
+    }
+
+    fun clearQuery() {
+        searchQuery.value = ""
+    }
 
     fun selectCategory(category: WatchCategory?) {
         selectedCategoryId.value = category

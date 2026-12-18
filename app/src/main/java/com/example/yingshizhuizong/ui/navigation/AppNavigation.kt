@@ -26,6 +26,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.yingshizhuizong.ui.screens.detail.DetailScreen
 import com.example.yingshizhuizong.ui.screens.edit.EditScreen
+import com.example.yingshizhuizong.ui.screens.notes.NotesScreen
 import com.example.yingshizhuizong.ui.screens.search.SearchScreen
 import com.example.yingshizhuizong.ui.screens.settings.SettingsScreen
 import com.example.yingshizhuizong.ui.screens.shared.SharedItemScreen
@@ -44,6 +45,7 @@ object Routes {
     const val EDIT = "edit?itemId={itemId}"
     const val TRAILER = "trailer/{itemId}"
     const val SHARED = "shared?tmdbId={tmdbId}&type={type}"
+    const val NOTES = "notes"
 
     fun detail(id: Long) = "detail/$id"
     fun edit(id: Long? = null) = if (id == null) "edit" else "edit?itemId=$id"
@@ -108,13 +110,20 @@ fun AppRoot(sharedTmdbId: Int? = null, sharedType: String? = null) {
                 WatchlistScreen(
                     onItemClick = { navController.navigate(Routes.detail(it)) },
                     onAddClick = { navController.navigate(Routes.edit()) },
-                    onSearchClick = { navController.navigate(Routes.SEARCH) }
+                    onSearchClick = { navController.navigate(Routes.SEARCH) },
+                    onNotesClick = { navController.navigate(Routes.NOTES) },
                 )
             }
             composable(Routes.SEARCH) {
                 SearchScreen(
                     onBack = { navController.popBackStack() },
                     onItemClick = { navController.navigate(Routes.detail(it)) }
+                )
+            }
+            composable(Routes.NOTES) {
+                NotesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenItem = { navController.navigate(Routes.detail(it)) },
                 )
             }
             composable(Routes.UPCOMING) {

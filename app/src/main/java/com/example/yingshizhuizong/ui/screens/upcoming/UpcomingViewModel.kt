@@ -17,6 +17,11 @@ class UpcomingViewModel(application: Application) : AndroidViewModel(application
 
     private val repo = (application as YingshiApp).repository
 
+    /** 数据库首次读取完成前为 true，用来区分「还在读」和「真的没有数据」 */
+    val isLoading: StateFlow<Boolean> = repo.observeWatchItems()
+        .map { false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val items: StateFlow<List<WatchItem>> = repo.observeWatchItems()
         .map { list ->
             val todayStart = LocalDate.now()

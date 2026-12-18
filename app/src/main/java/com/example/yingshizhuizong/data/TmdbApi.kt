@@ -25,6 +25,12 @@ object TmdbApi {
     private const val BASE = "https://api.themoviedb.org/3"
     private const val TAG = "TmdbApi"
 
+    /** 失败重试次数（含首次） */
+    private const val MAX_ATTEMPTS = 2
+
+    /** 重试前的等待时间 */
+    private const val RETRY_DELAY_MS = 500L
+
     /** TMDB 里的一条视频（只保留 YouTube 来源，便于在内嵌播放器里播放） */
     data class Trailer(
         val key: String,
@@ -480,12 +486,30 @@ object TmdbApi {
         return score
     }
 
+    /**
+     * 请求 JSON，失败时自动重试一次。
+     *
+     * 网络抖动很常见，一次失败不代表真的拿不到数据，重试能明显减少「获取失败」的观感。
+     * 只对网络异常和 5xx 重试；404 这类确定性错误直接返回 null。
+     */
     private fun getJson(url: String): JSONObject? {
+        repeat(MAX_ATTEMPTS) { attempt ->
+            val result = requestJsonOnce(url)
+            if (result != null) return result
+            if (attempt < MAX_ATTEMPTS - 1) {
+                Log.i(TAG, "TMDB 请求失败，${RETRY_DELAY_MS}ms 后重试：$url")
+                runCatching { Thread.sleep(RETRY_DELAY_MS) }
+            }
+        }
+        return null
+    }
+
+    private fun requestJsonOnce(url: String): JSONObject? {
         var connection: HttpURLConnection? = null
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
-                readTimeout = 10_000
+                readTimeout = 15_000
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
             }
@@ -493,7 +517,9 @@ object TmdbApi {
             val code = conn.responseCode
             if (code !in 200..299) {
                 Log.w(TAG, "TMDB 返回 HTTP $code：$url")
-                return null
+                // 4xx 是确定性错误（作品不存在 / Key 无效），重试没意义
+                if (code in 400..499) return null
+                throw java.io.IOException("HTTP $code")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             JSONObject(body)

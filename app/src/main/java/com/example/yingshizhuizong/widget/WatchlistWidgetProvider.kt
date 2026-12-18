@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit
 
 private const val ACTION_MARK_WATCHED = "com.example.yingshizhuizong.widget.ACTION_MARK_WATCHED"
 private const val EXTRA_ITEM_ID = "com.example.yingshizhuizong.widget.EXTRA_ITEM_ID"
+private const val EXTRA_ITEM_TITLE = "com.example.yingshizhuizong.widget.EXTRA_ITEM_TITLE"
 
 /** 一次显示的条数（候选多于这个数时才会轮换出不同组合） */
 private const val WIDGET_LIMIT = 5
@@ -40,6 +41,9 @@ class WatchlistWidgetProvider : AppWidgetProvider() {
             ACTION_MARK_WATCHED -> {
                 val itemId = intent.getLongExtra(EXTRA_ITEM_ID, -1L)
                 if (itemId <= 0L) return
+                val title = intent.getStringExtra(EXTRA_ITEM_TITLE).orEmpty()
+                // 先给一个即时的视觉反馈（小组件不支持点击动画，靠标题变化 + 震动告知）
+                showImmediateFeedback(context, title)
                 val pendingResult = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
@@ -91,6 +95,28 @@ class WatchlistWidgetProvider : AppWidgetProvider() {
             } finally {
                 pendingResult.finish()
             }
+        }
+    }
+
+    /**
+     * 点击后的即时反馈：把小组件顶部标题临时换成「已标记《片名》」，并震动一下。
+     * RemoteViews 不支持 touch feedback 动画，所以靠内容变化让用户知道点中了。
+     */
+    private fun showImmediateFeedback(context: Context, itemTitle: String) {
+        runCatching {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, WatchlistWidgetProvider::class.java)
+            )
+            val text =
+                if (itemTitle.isNotBlank()) "✓ 已标记《$itemTitle》为看过" else "✓ 已标记为看过"
+            ids.forEach { id ->
+                val views = RemoteViews(context.packageName, R.layout.watchlist_widget)
+                views.setTextViewText(R.id.widget_header_title, text)
+                manager.updateAppWidget(id, views)
+            }
+            val vibrator = context.getSystemService(android.os.Vibrator::class.java)
+            vibrator?.vibrate(android.os.VibrationEffect.createOneShot(30, 80))
         }
     }
 
@@ -204,6 +230,7 @@ class WatchlistWidgetProvider : AppWidgetProvider() {
                     val markIntent = Intent(context, WatchlistWidgetProvider::class.java).apply {
                         action = ACTION_MARK_WATCHED
                         putExtra(EXTRA_ITEM_ID, item.id)
+                        putExtra(EXTRA_ITEM_TITLE, item.title)
                     }
                     val markPending = PendingIntent.getBroadcast(
                         context, 2000 + index, markIntent,

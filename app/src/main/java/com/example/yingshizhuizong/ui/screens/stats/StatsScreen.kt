@@ -295,6 +295,21 @@ private fun MonthlyCard(stats: WatchStats) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.height(6.dp))
+            // 本月 vs 上月对比
+            val diff = stats.thisMonthCount - stats.lastMonthCount
+            val compareText = when {
+                stats.lastMonthCount == 0 && stats.thisMonthCount == 0 -> "本月和上月都还没看片"
+                stats.lastMonthCount == 0 -> "本月新看了 ${stats.thisMonthCount} 部，上月没有记录"
+                diff > 0 -> "本月看了 ${stats.thisMonthCount} 部，比上月多 $diff 部"
+                diff < 0 -> "本月看了 ${stats.thisMonthCount} 部，比上月少 ${-diff} 部"
+                else -> "本月看了 ${stats.thisMonthCount} 部，和上月持平"
+            }
+            Text(
+                compareText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (diff > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(12.dp))
             if (max == 0) {
                 Text(

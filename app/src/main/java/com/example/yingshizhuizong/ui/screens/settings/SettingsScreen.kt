@@ -218,7 +218,7 @@ fun SettingsScreen() {
             Text("关于", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "影视追踪 v1.8（分类 · 统计年报 · 追更 · 相似推荐 · 备份）\n管理你的看单、观影笔记与上映提醒",
+                "影视追踪 v1.9（搜索排序 · 统计年报 · 追更 · 相似推荐 · 备份 · 批量管理）\n管理你的看单、观影笔记与上映提醒",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

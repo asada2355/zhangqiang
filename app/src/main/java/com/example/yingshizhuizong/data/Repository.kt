@@ -2,6 +2,7 @@ package com.example.yingshizhuizong.data
 
 import android.content.Context
 import com.example.yingshizhuizong.data.dao.NoteDao
+import com.example.yingshizhuizong.data.dao.NoteWithTitle
 import com.example.yingshizhuizong.data.dao.WatchItemDao
 import com.example.yingshizhuizong.data.entity.Note
 import com.example.yingshizhuizong.data.entity.WatchCategory
@@ -17,10 +18,17 @@ import java.util.concurrent.ConcurrentHashMap
 /** 数据仓库：统一封装 DAO 操作，并在数据变更后刷新桌面小组件 */
 class Repository(context: Context, private val db: AppDatabase) {
 
+    private companion object {
+        /** 详情内存缓存的上限（超过就整体清空重来，实现简单且足够） */
+        const val DETAILS_CACHE_LIMIT = 100
+    }
+
     private val appContext = context.applicationContext
 
-    /** 作品详情（简介/演职员）进程内缓存，避免每次进详情页都请求 TMDB */
-    private val detailsCache = ConcurrentHashMap<Int, TmdbApi.Details>()
+    /** 详情缓存：key 是「类型_id」，因为电影和剧集的 TMDb id 是两个独立编号空间，只用 id 会串 */
+    private val detailsCache = ConcurrentHashMap<String, TmdbApi.Details>()
+
+    private fun cacheKey(type: WatchType, id: Int): String = "${type.name}_$id"
 
     val watchItems: WatchItemDao get() = db.watchItemDao()
     val notes: NoteDao get() = db.noteDao()
@@ -28,6 +36,10 @@ class Repository(context: Context, private val db: AppDatabase) {
     fun observeWatchItems(): Flow<List<WatchItem>> = watchItems.observeAll()
     fun observeWatchItem(id: Long): Flow<WatchItem?> = watchItems.observeById(id)
     fun observeNotes(itemId: Long): Flow<List<Note>> = notes.observeForItem(itemId)
+
+    /** 全局笔记搜索（按笔记内容 / 集数 / 影片标题匹配）；关键词为空返回全部 */
+    fun searchNotes(query: String): Flow<List<NoteWithTitle>> =
+        notes.searchWithTitles(query)
 
     /** 全库搜索：不限于当前列表/筛选条件，直接查数据库 */
     fun searchWatchItems(query: String): Flow<List<WatchItem>> = watchItems.observeSearch(query)
@@ -52,9 +64,12 @@ class Repository(context: Context, private val db: AppDatabase) {
     suspend fun fetchDetails(item: WatchItem): TmdbApi.Details? {
         val id = resolveTmdbId(item)
         if (id <= 0) return null
-        detailsCache[id]?.let { return it }
+        val key = cacheKey(item.type, id)
+        detailsCache[key]?.let { return it }
         val details = TmdbApi.fetchDetails(item.type, id) ?: return null
-        detailsCache[id] = details
+        // 控制缓存上限，避免长期使用后无限增长
+        if (detailsCache.size >= DETAILS_CACHE_LIMIT) detailsCache.clear()
+        detailsCache[key] = details
         return details
     }
 
